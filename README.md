@@ -140,46 +140,61 @@ ros2 service call /get_map cg_interfaces/srv/GetMap
 Isso retornará uma representação "achatada" da grade do labirinto e suas
 dimensões.
 
-## 7. Navegação e mapeamento autônomos
+## 7. Ponderada: rota ótima e comprovação pelo mapeamento
 
-O nó `navigate` explora o labirinto usando as leituras locais, monta um mapa parcial e planeja seus movimentos com busca em largura. Na inicialização, usa `/get_map` somente para identificar a posição inicial do robô e as dimensões da grade; o restante do mapa recebido não é usado no planejamento.
+A solução tem duas etapas, feitas no **mesmo labirinto** e a partir da mesma posição inicial:
 
-Compile com o ROS 2 configurado:
+1. **Rota com mapa:** o nó obtém a grade completa pelo serviço `/get_map`, usa busca em largura (BFS) para encontrar a rota com o menor número de movimentos e executa essa rota. O resultado fica em `rota_otima.json`.
+2. **Mapeamento e comprovação:** depois de reiniciar o mesmo labirinto, o nó constrói um mapa a partir do tópico de sensores e explora fronteiras. Nesta etapa, `/get_map` fornece apenas a posição inicial e as dimensões; paredes e alvo da resposta não são usados para mapear ou escolher movimentos. O nó calcula uma rota a partir do mapa observado e a compara à rota da etapa 1. Quando são idênticas, retorna ao início e executa a rota reconstruída. O arquivo `comprovacao_mapa.json` registra o mapa, ambas as rotas, o trajeto e `rotas_iguais`.
+
+A exploração **não entra no alvo antes da comprovação**, pois o simulador encerra a partida ao alcançá-lo. O mapa pode conter células desconhecidas (`?`): a condição de término é ter informações suficientes para reconstruir e executar a rota ótima, não descobrir todas as células. A referência da parte 1 é usada na comparação e na condição de término, não para escolher fronteiras. Para funcionar, execute as duas etapas no mesmo mapa, sem mover o robô manualmente durante cada etapa.
+
+### Como executar
+
+É necessário ter ROS 2, `colcon`, `pygame` e uma interface gráfica. No Ubuntu, se necessário, instale o Pygame com `sudo apt install python3-pygame`. Na raiz do projeto:
 
 ```bash
-source /opt/ros/jazzy/setup.bash  # ajuste se a sua distribuição for outra
+source /opt/ros/jazzy/setup.bash  # troque jazzy pela distribuição instalada
 colcon build
 source install/setup.bash
 ```
 
-Em um primeiro terminal, inicie o simulador (é necessário ter `pygame` instalado e uma interface gráfica disponível; no Ubuntu, instale-o com `sudo apt install python3-pygame`):
+Em um terminal, inicie um mapa específico:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
 source install/setup.bash
-ros2 run cg maze --map 1.csv
+ros2 run cg maze --map 10.csv
 ```
 
-Em outro terminal, inicie o navegador:
+Em outro terminal, a partir da raiz do projeto, execute a etapa 1 e aguarde o robô chegar ao alvo:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
 source install/setup.bash
-ros2 run cg_teleop navigate
+ros2 run cg_teleop desafio --ros-args -p etapa:=rota
 ```
 
-Ao chegar ao alvo ou parar por um erro, ele grava `mapa_explorado.json` no diretório atual, com o mapa observado, o trajeto e as posições inicial e final. `?` indica célula desconhecida. Para escolher outro arquivo:
+Reinicie **o mesmo mapa** e aguarde o serviço terminar:
 
 ```bash
-ros2 run cg_teleop navigate --ros-args -p map_file:=/tmp/meu_mapa.json
+ros2 service call /reset cg_interfaces/srv/Reset "{is_random: false}"
 ```
 
-Use o mesmo `ROS_DOMAIN_ID` nos dois terminais e evite outros simuladores nesse domínio, pois eles expõem os mesmos serviços e tópico. Inicie o navegador com o robô na posição desejada. Se quiser repetir, reinicie o jogo **antes** de iniciar novamente o navegador; não mova nem reinicie o robô durante a navegação. Para parar manualmente, use Ctrl+C.
+Agora execute a etapa 2 no mesmo diretório, para que ela encontre `rota_otima.json`:
 
-O percurso total não é necessariamente o menor do labirinto inteiro: o robô está descobrindo o ambiente durante a navegação. Ele encerra assim que alcança o alvo, portanto o mapa pode ficar incompleto. A explicação para a avaliação escrita, incluindo posicionamento, pose, odometria e decisões de planejamento, está no [Guia de estudo](GUIA_DE_ESTUDO.md).
+```bash
+ros2 run cg_teleop desafio --ros-args -p etapa:=mapeamento
+```
 
-Para testar a lógica de planejamento com todos os mapas fornecidos:
+Ao final, consulte `comprovacao_mapa.json`: `rota_parte_1` e `rota_calculada_no_mapa` devem ser iguais, e `trajeto_reproducao` registra o movimento real desde o retorno ao início até o alvo. Os dois arquivos são resultados locais, gerados a cada execução. É possível alterar seus caminhos com os parâmetros ROS `rota_file` e `mapa_file`. Há também um exemplo registrado no simulador em [`evidencias/`](evidencias/): no mapa `10.csv`, a rota ótima e sua reprodução têm 48 passos, de `(1, 1)` a `(14, 14)`.
+
+Use o mesmo `ROS_DOMAIN_ID` nos dois terminais e evite outros simuladores nesse domínio, pois eles expõem os mesmos serviços e tópico. Leituras não têm timestamp ou posição: após movimentos o nó espera brevemente uma nova leitura; isso é uma aproximação adequada ao simulador, não uma solução geral de sincronização para robôs reais.
+
+Para executar os testes do planejamento e da reprodução em todos os mapas:
 
 ```bash
 PYTHONPATH=src/cg_teleop python3 -m unittest discover -s src/cg_teleop/test -v
 ```
+
+Consulte o [guia de estudo](GUIA_DE_ESTUDO.md) para entender as decisões, posição, pose e odometria. O comando anterior `ros2 run cg_teleop navigate` permanece disponível para a exploração simples, mas não executa a comprovação exigida pelas duas etapas.

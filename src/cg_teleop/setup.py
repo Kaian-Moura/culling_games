@@ -22,6 +22,7 @@ setup(
         'console_scripts': [
             'teleop_keyboard = cg_teleop.teleop_node:main',
             'navigate = cg_teleop.navigator_node:main',
+            'desafio = cg_teleop.challenge_node:main',
         ],
     },
 )

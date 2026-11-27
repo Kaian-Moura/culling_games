@@ -166,3 +166,7 @@ cython_debug/
 
 # Saída local da navegação autônoma
 mapa_explorado.json
+
+# Resultados de cada execução do desafio
+rota_otima.json
+comprovacao_mapa.json

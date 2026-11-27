@@ -85,3 +85,46 @@ class Explorer:
     def grid(self):
         return [[self.cells.get((row, col), '?') for col in range(self.cols)]
                 for row in range(self.rows)]
+
+
+def shortest_path(cells, start, goal, allow_target=True):
+    """Menor rota em passos por células conhecidas; None se não alcançável."""
+    if goal is None:
+        return None
+    allowed = ('f', 't') if allow_target else ('f',)
+    if cells.get(start) not in allowed or cells.get(goal) not in allowed:
+        return None
+    queue = deque([start])
+    previous = {start: None}
+    while queue:
+        current = queue.popleft()
+        if current == goal:
+            actions = []
+            while previous[current] is not None:
+                current, direction = previous[current]
+                actions.append(direction)
+            return list(reversed(actions))
+        for direction, offset in DIRECTIONS.items():
+            neighbor = add(current, offset)
+            if neighbor not in previous and cells.get(neighbor) in allowed:
+                previous[neighbor] = (current, direction)
+                queue.append(neighbor)
+    return None
+
+
+def frontier_path(explorer):
+    """Rota para fronteira mais próxima, sem entrar no alvo e encerrar o jogo."""
+    queue = deque([explorer.position])
+    previous = {explorer.position: None}
+    while queue:
+        current = queue.popleft()
+        if any(explorer.inside(add(current, offset))
+               and add(current, offset) not in explorer.cells
+               for offset in DIRECTIONS.values()):
+            return explorer._path(previous, current)
+        for direction, offset in DIRECTIONS.items():
+            neighbor = add(current, offset)
+            if neighbor not in previous and explorer.cells.get(neighbor) == 'f':
+                previous[neighbor] = (current, direction)
+                queue.append(neighbor)
+    return None

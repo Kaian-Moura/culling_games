@@ -198,5 +198,3 @@ Para executar os testes do planejamento e da reprodução em todos os mapas:
 ```bash
 PYTHONPATH=src/cg_teleop python3 -m unittest discover -s src/cg_teleop/test -v
 ```
-
-Consulte o [guia de estudo](GUIA_DE_ESTUDO.md) para entender as decisões, posição, pose e odometria. O comando anterior `ros2 run cg_teleop navigate` permanece disponível para a exploração simples, mas não executa a comprovação exigida pelas duas etapas.

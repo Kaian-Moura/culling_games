@@ -139,3 +139,47 @@ ros2 service call /get_map cg_interfaces/srv/GetMap
 
 Isso retornará uma representação "achatada" da grade do labirinto e suas
 dimensões.
+
+## 7. Navegação e mapeamento autônomos
+
+O nó `navigate` explora o labirinto usando as leituras locais, monta um mapa parcial e planeja seus movimentos com busca em largura. Na inicialização, usa `/get_map` somente para identificar a posição inicial do robô e as dimensões da grade; o restante do mapa recebido não é usado no planejamento.
+
+Compile com o ROS 2 configurado:
+
+```bash
+source /opt/ros/jazzy/setup.bash  # ajuste se a sua distribuição for outra
+colcon build
+source install/setup.bash
+```
+
+Em um primeiro terminal, inicie o simulador (é necessário ter `pygame` instalado e uma interface gráfica disponível; no Ubuntu, instale-o com `sudo apt install python3-pygame`):
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+ros2 run cg maze --map 1.csv
+```
+
+Em outro terminal, inicie o navegador:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+ros2 run cg_teleop navigate
+```
+
+Ao chegar ao alvo ou parar por um erro, ele grava `mapa_explorado.json` no diretório atual, com o mapa observado, o trajeto e as posições inicial e final. `?` indica célula desconhecida. Para escolher outro arquivo:
+
+```bash
+ros2 run cg_teleop navigate --ros-args -p map_file:=/tmp/meu_mapa.json
+```
+
+Use o mesmo `ROS_DOMAIN_ID` nos dois terminais e evite outros simuladores nesse domínio, pois eles expõem os mesmos serviços e tópico. Inicie o navegador com o robô na posição desejada. Se quiser repetir, reinicie o jogo **antes** de iniciar novamente o navegador; não mova nem reinicie o robô durante a navegação. Para parar manualmente, use Ctrl+C.
+
+O percurso total não é necessariamente o menor do labirinto inteiro: o robô está descobrindo o ambiente durante a navegação. Ele encerra assim que alcança o alvo, portanto o mapa pode ficar incompleto. A explicação para a avaliação escrita, incluindo posicionamento, pose, odometria e decisões de planejamento, está no [Guia de estudo](GUIA_DE_ESTUDO.md).
+
+Para testar a lógica de planejamento com todos os mapas fornecidos:
+
+```bash
+PYTHONPATH=src/cg_teleop python3 -m unittest discover -s src/cg_teleop/test -v
+```
